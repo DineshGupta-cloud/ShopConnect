@@ -10,7 +10,10 @@ from accounts.models import AccountProfile, OTPChallenge
 from shops.models import CustomerInvitation, CustomerMembership, Shop
 
 
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+)
 class AuthenticationFlowTests(TestCase):
     def setUp(self):
         cache.clear()
