@@ -4,17 +4,31 @@ This plan follows the approved rules in [business-rules.md](business-rules.md). 
 
 ## Stage 0 — Foundation
 
-- Repository conventions, architecture and approved business-rule documentation.
-- Django REST API and React + TypeScript + Vite scaffolds.
-- Environment examples, Docker Compose and CI.
-- Validate linting, dependency installation, Django system checks and frontend build.
+- [x] Repository conventions, architecture and approved business-rule documentation.
+- [x] Django REST API and React + TypeScript + Vite scaffolds.
+- [x] Environment examples, Docker Compose and CI workflow.
+- [ ] Verify the foundation build and CI in a live runner.
 
 ## Stage 1 — Identity and shop onboarding
 
-- Email OTP challenge lifecycle: hashed OTP, expiry, attempt limits, resend cooldown and abuse protection.
-- Access/refresh token lifecycle and server-enforced customer/shopkeeper/admin roles.
-- Shop registration, pending approval, admin approval/rejection, shop profile, customer invitations and one-shop customer membership.
-- Validate OTP expiry/reuse/attempt limits, rate limits, unauthorized roles, duplicate invitations, invitation expiry and shop scoping.
+**Implementation status:** Initial backend and frontend flows are committed on `feature/stage-1-auth-onboarding`. Treat this stage as in progress until CI and local MySQL/SMTP integration checks pass.
+
+- [x] Email OTP challenge: six-digit cryptographic code, hashed storage, five-minute expiry, one-time use and five-attempt limit.
+- [x] Resend cooldown and email/IP request throttling through Redis cache.
+- [x] Generic OTP request response to reduce account enumeration.
+- [x] Shopkeeper email verification and one-time, short-lived registration grant.
+- [x] Customer invitation-only onboarding and one-shop-per-customer database relationship.
+- [x] Server-side CUSTOMER, SHOPKEEPER and ADMIN permission checks.
+- [x] Shop registration with PENDING status.
+- [x] Admin pending-shop queue and approve/reject actions; rejection requires a reason.
+- [x] Customer, shopkeeper and admin initial React screens.
+- [x] Initial automated tests for OTP, customer invitation, shop registration, role denial and shop approval.
+- [ ] Run CI; resolve all backend and frontend failures.
+- [ ] Verify migrations and API flows against MySQL 8.4.
+- [ ] Verify SMTP delivery, rate limits across multiple backend workers, and JWT refresh/rotation.
+- [ ] Add production-grade session handling, audit events for onboarding and admin review, and full security review before public release.
+
+Stage 1 API details: [stage-1-authentication.md](stage-1-authentication.md).
 
 ## Stage 2 — Catalogue and inventory
 
@@ -54,7 +68,7 @@ This plan follows the approved rules in [business-rules.md](business-rules.md). 
 - Support multiple partial payment entries. Each entry is customer-submitted and then independently verified or rejected by the shopkeeper.
 - Require UPI reference for UPI submissions; cash needs no reference.
 - Calculate payable total, verified-paid total and outstanding amount on the backend.
-- Handover is blocked until verified-paid total covers the payable total. Completion is blocked until handover and customer parcel-received confirmation are recorded and the balance is fully settled.
+- Handover is blocked until verified-paid total covers the payable order total. Completion is blocked until handover and customer parcel-received confirmation are recorded and the balance is fully settled.
 - Validate duplicate payment submissions, invalid amounts, UPI reference, cash behavior, verification authorization, rejected payments, partial-payment accumulation, overpayment prevention, handover-before-full-payment and completion-before-receipt.
 
 ## Stage 7 — Notifications, audit and reporting
