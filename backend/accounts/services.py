@@ -1,7 +1,9 @@
+import hashlib
 import secrets
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.cache import cache
 from django.core.mail import send_mail
@@ -11,7 +13,6 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import AccountProfile, EmailVerificationGrant, OTPChallenge
 
-
 OTP_MAX_ATTEMPTS = 5
 OTP_COOLDOWN_SECONDS = 60
 OTP_WINDOW_SECONDS = 15 * 60
@@ -19,16 +20,14 @@ OTP_MAX_REQUESTS_PER_WINDOW = 5
 
 
 def _rate_limit_key(prefix, value):
-    import hashlib
     return f"shopconnect:{prefix}:{hashlib.sha256(value.encode()).hexdigest()}"
 
 
 def _check_request_limit(email, ip):
-    for prefix, value in (("email", email.lower()), ("ip", ip or "unknown")):
-        key = _rate_limit_key(prefix, value)
-        if cache.get(key, 0) >= OTP_MAX_REQUESTS_PER_WINDOW:
-            return False
-    return True
+    return all(
+        cache.get(_rate_limit_key(prefix, value), 0) < OTP_MAX_REQUESTS_PER_WINDOW
+        for prefix, value in (("email", email.lower()), ("ip", ip or "unknown"))
+    )
 
 
 def _increment_request_limit(email, ip):
@@ -54,21 +53,22 @@ def request_otp(email, purpose, ip=None):
     if recent:
         return False, "COOLDOWN"
 
-    # Customer login is invitation-only. Shopkeepers may log in only if they own a shop.
     from shops.models import CustomerInvitation, CustomerMembership, Shop
     eligible = False
     if purpose == OTPChallenge.Purpose.LOGIN:
         eligible = (
-            CustomerInvitation.objects.filter(email=email, status=CustomerInvitation.Status.PENDING,
-                                               expires_at__gt=now).exists()
+            CustomerInvitation.objects.filter(
+                email=email, status=CustomerInvitation.Status.PENDING,
+                expires_at__gt=now, shop__status=Shop.Status.APPROVED
+            ).exists()
             or CustomerMembership.objects.filter(user__email__iexact=email).exists()
             or Shop.objects.filter(owner__email__iexact=email).exists()
         )
     elif purpose == OTPChallenge.Purpose.SHOPKEEPER_SIGNUP:
-        from django.contrib.auth import get_user_model
         eligible = not get_user_model().objects.filter(email__iexact=email).exists()
 
-    # Return the same outward response for unknown addresses to avoid account enumeration.
+    # Count all requests, including unknown addresses, to reduce enumeration and abuse.
+    _increment_request_limit(email, ip)
     if not eligible:
         return True, "ACCEPTED"
 
@@ -85,7 +85,6 @@ def request_otp(email, purpose, ip=None):
         recipient_list=[email],
         fail_silently=False,
     )
-    _increment_request_limit(email, ip)
     return True, str(challenge.id)
 
 
@@ -117,16 +116,16 @@ def verify_otp(challenge_id, raw_code):
             )
             return {"signup_token": token, "email": challenge.email}, None
 
-        from django.contrib.auth import get_user_model
-        from shops.models import CustomerInvitation, CustomerMembership
+        from shops.models import CustomerInvitation, CustomerMembership, Shop
         User = get_user_model()
         user = User.objects.filter(email__iexact=challenge.email).first()
+        invitation = CustomerInvitation.objects.filter(
+            email=challenge.email, status=CustomerInvitation.Status.PENDING,
+            expires_at__gt=timezone.now(), shop__status=Shop.Status.APPROVED
+        ).select_related("shop").first()
+
         if user is None:
-            invitation = CustomerInvitation.objects.filter(
-                email=challenge.email, status=CustomerInvitation.Status.PENDING,
-                expires_at__gt=timezone.now()
-            ).select_related("shop").first()
-            if invitation is None or not invitation.shop.is_approved:
+            if invitation is None:
                 return None, "INVITATION_REQUIRED"
             user = User.objects.create_user(
                 username=challenge.email, email=challenge.email, is_active=True
@@ -135,7 +134,27 @@ def verify_otp(challenge_id, raw_code):
             CustomerMembership.objects.create(user=user, shop=invitation.shop)
             invitation.status = CustomerInvitation.Status.ACCEPTED
             invitation.save(update_fields=["status"])
-        profile, _ = AccountProfile.objects.get_or_create(user=user)
+        else:
+            profile = AccountProfile.objects.filter(user=user).first()
+            if profile is None and invitation is not None:
+                profile = AccountProfile.objects.create(user=user, role=AccountProfile.Role.CUSTOMER)
+            if profile is None:
+                profile = AccountProfile.objects.create(
+                    user=user,
+                    role=AccountProfile.Role.ADMIN if user.is_superuser else AccountProfile.Role.CUSTOMER
+                )
+            if profile.role == AccountProfile.Role.CUSTOMER and not CustomerMembership.objects.filter(user=user).exists():
+                if invitation is None:
+                    return None, "INVITATION_REQUIRED"
+                CustomerMembership.objects.create(user=user, shop=invitation.shop)
+                invitation.status = CustomerInvitation.Status.ACCEPTED
+                invitation.save(update_fields=["status"])
+            elif profile.role == AccountProfile.Role.CUSTOMER and invitation is not None:
+                membership = CustomerMembership.objects.get(user=user)
+                if membership.shop_id != invitation.shop_id:
+                    return None, "CUSTOMER_ALREADY_LINKED_TO_ANOTHER_SHOP"
+
+        profile = AccountProfile.objects.get(user=user)
         refresh = RefreshToken.for_user(user)
         refresh["role"] = profile.role
         return {
