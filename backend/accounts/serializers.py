@@ -1,3 +1,5 @@
+import uuid
+
 from rest_framework import serializers
 
 from .models import OTPChallenge
@@ -16,7 +18,10 @@ class OTPRequestSerializer(serializers.Serializer):
         )
         if not ok:
             raise serializers.ValidationError({"code": result})
-        return {"accepted": True, "challenge_id": result if result != "ACCEPTED" else None}
+        # Unknown addresses and cooldown requests receive an opaque non-existent ID
+        # so the request response does not disclose whether an account is eligible.
+        challenge_id = result if result != "ACCEPTED" else str(uuid.uuid4())
+        return {"accepted": True, "challenge_id": challenge_id}
 
 
 class OTPVerifySerializer(serializers.Serializer):
