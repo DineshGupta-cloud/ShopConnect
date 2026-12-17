@@ -15,6 +15,10 @@ The repository contains the foundation and the initial Stage 1 authentication/sh
 - Background jobs: Celery (used in later stages)
 - Local development: Docker Compose
 
+## Online staging test
+
+See [Staging deployment](docs/staging-deployment.md) for the GitHub Actions validation and the optional Railway + Vercel staging deployment. CI uses MySQL 8.4 and Redis service containers for backend tests; deployment credentials belong in GitHub Actions Secrets, never in the repository.
+
 ## Start locally
 
 Requirements: Docker Desktop with Docker Compose.
