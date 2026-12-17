@@ -24,18 +24,47 @@ Browser (React + TypeScript)
 - shops: registration, approval, shop profile, customer invitations and membership
 - catalogue: products/SKUs, prices, availability and stock ledger
 - shopping: persistent customer lists and list items
-- orders: immutable order snapshots, state transitions, packing, handover and receipt
-- payments: payment request, customer submission, shopkeeper verification and immutable submission history
+- orders: immutable submitted snapshots, mutable working version, amendment requests/approvals, state transitions, packing, handover and receipt
+- payments: append-only partial payment entries, customer submissions, shopkeeper verification and outstanding balance
 - notifications: in-app notification records and delivery outbox
 - audit: append-only business action history
 - reporting: completed-order sales summaries
 
 Apps should communicate through explicit service functions for cross-domain business operations rather than importing each other's models into view logic.
 
+## Order and amendment model
+
+- Preserve the submitted order snapshot permanently.
+- Keep the current approved working order/version separate from that snapshot.
+- A customer edit after acceptance creates an amendment request; it does not immediately mutate the order.
+- Shopkeeper approval applies the amendment in a transaction, records before/after values and increments the order version.
+- Customer amendments are permitted until the first payment is submitted.
+- An amendment affecting a packed line resets its packing check. The order cannot remain Packed if the amendment invalidates packing.
+- Price changes proposed before packing require customer approval. Once packing starts, the current approved order prices are locked.
+- Every action checks the current order version to prevent stale or racing updates.
+
+## Inventory reservation
+
+- Do not reserve stock on order submission or acceptance.
+- Reserve stock when the shopkeeper starts Processing.
+- Re-check available quantity while holding the relevant MySQL/InnoDB row locks.
+- Reservation and its ledger event must commit atomically with the order transition.
+- Prevent duplicate reservations through idempotency and order-scoped uniqueness constraints.
+
+## Payment ledger
+
+- Keep order status independent from payment status.
+- Store each partial payment as its own append-only entry with amount, method, customer submission details, submission time, verification outcome and verifier.
+- UPI requires a reference; cash does not.
+- Only verified payment entries contribute to the verified-paid total.
+- Handover is allowed only when verified-paid total covers the payable order total.
+- Completion requires customer receipt confirmation and full settlement.
+- Calculate payable total, verified-paid total and outstanding amount on the server using decimal arithmetic; never trust client-calculated totals.
+
 ## Transaction and concurrency rules
 
 - Use Django `transaction.atomic()` around multi-row business operations.
-- On MySQL/InnoDB, lock rows with `select_for_update()` where concurrent actions could oversell stock, double-process an order, or race an edit against packing.
+- On MySQL/InnoDB, lock rows with `select_for_update()` where concurrent actions could oversell stock, double-process an order, or race an edit against packing/payment.
 - Re-check permissions, current status, version and stock after acquiring locks.
 - Add database uniqueness/check constraints for invariants that can be represented at the database layer.
 - Use idempotency keys for retryable customer/shopkeeper commands.
@@ -55,5 +84,5 @@ Apps should communicate through explicit service functions for cross-domain busi
 
 - Version routes under `/api/v1/`.
 - Return consistent validation and business error shapes with stable error codes.
-- Include backend-computed `allowed_actions` and current version in order responses.
+- Include backend-computed `allowed_actions`, payment summary and current order version in order responses.
 - The frontend renders actions offered by the backend; it must not be the authority for transitions.
