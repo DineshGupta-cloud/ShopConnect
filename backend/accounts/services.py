@@ -80,13 +80,17 @@ def request_otp(email, purpose, ip=None):
         email=email, purpose=purpose, code_hash=make_password(raw_code),
         expires_at=OTPChallenge.expiry_time(), request_ip=ip
     )
-    send_mail(
-        subject="Your ShopConnect verification code",
-        message=f"Your ShopConnect code is {raw_code}. It expires in 5 minutes. Do not share it.",
-        from_email=getattr(settings, "DEFAULT_FROM_EMAIL", None),
-        recipient_list=[email],
-        fail_silently=False,
-    )
+    try:
+        send_mail(
+            subject="Your ShopConnect verification code",
+            message=f"Your ShopConnect code is {raw_code}. It expires in 5 minutes. Do not share it.",
+            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", None),
+            recipient_list=[email],
+            fail_silently=False,
+        )
+    except Exception:
+        challenge.delete()
+        raise
     return True, str(challenge.id)
 
 
@@ -121,6 +125,8 @@ def verify_otp(challenge_id, raw_code):
         from shops.models import CustomerInvitation, CustomerMembership, Shop
         User = get_user_model()
         user = User.objects.filter(email__iexact=challenge.email).first()
+        if user is not None and not user.is_active:
+            return None, "ACCOUNT_DISABLED"
         invitation = CustomerInvitation.objects.filter(
             email=challenge.email, status=CustomerInvitation.Status.PENDING,
             expires_at__gt=timezone.now(), shop__status=Shop.Status.APPROVED
