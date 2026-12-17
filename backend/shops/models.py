@@ -52,12 +52,12 @@ class CustomerInvitation(models.Model):
     shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="invitations")
     email = models.EmailField(db_index=True)
     invited_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
-    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    status = models.CharField(max_length=12, choices=Status.choices, default="PENDING")
     expires_at = models.DateTimeField(default=default_invitation_expiry)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["shop", "email"], condition=models.Q(status="PENDING"),
-                                    name="unique_pending_shop_invitation")
+            models.UniqueConstraint(fields=["email"], condition=models.Q(status="PENDING"),
+                                    name="unique_pending_customer_invitation_email")
         ]
