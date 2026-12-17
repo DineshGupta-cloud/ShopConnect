@@ -19,6 +19,7 @@ type Shop = {
   address: string;
   pin_code: string;
   status: string;
+  review_note?: string;
   created_at: string;
 };
 
