@@ -4,30 +4,48 @@ ShopConnect connects customers with their preferred neighbourhood shop. It is no
 
 ## Project status
 
-This repository is being built from scratch. The first delivery establishes the project structure, architecture and development workflow. Business workflows will be implemented only against the confirmed rules documented in `docs/business-rules.md`.
+The repository contains the foundation and the initial Stage 1 authentication/shop-onboarding implementation. Stage 1 still requires a passing CI run and local MySQL/SMTP integration verification before it is considered complete.
 
-## Planned stack
+## Stack
 
-- Backend: Python, Django, Django REST Framework
-- Database: MySQL 8.4 in production; SQLite for fast unit tests where suitable
+- Backend: Python 3.12, Django 5.2, Django REST Framework
+- Database: MySQL 8.4; SQLite is used for fast automated tests
 - Frontend: React, TypeScript, Vite
-- Background work: Celery + Redis
-- Local development and deployment: Docker Compose
-- Quality: Django tests, API tests, frontend tests and Playwright end-to-end tests
+- Cache/rate limiting: Redis
+- Background jobs: Celery (used in later stages)
+- Local development: Docker Compose
 
-## Core product areas
+## Start locally
 
-- Customer authentication using email OTP
-- Shop registration, approval and customer invitations
-- Shop catalogue, pricing and inventory
-- Persistent customer shopping lists
-- Immutable order item snapshots
-- Batched stock-shortage and substitute decisions
-- Order processing, packing checklist and handover
-- Separate payment and order state machines
-- Customer parcel-received confirmation
-- Shopkeeper completion and monthly sales
-- Role-based administration, audit log and notifications
+Requirements: Docker Desktop with Docker Compose.
+
+PowerShell:
+
+```powershell
+Copy-Item backend/.env.example backend/.env
+Copy-Item frontend/.env.example frontend/.env
+docker compose up --build
+```
+
+Open the frontend at http://localhost:5173 and the API health endpoint at http://localhost:8000/api/v1/health/.
+
+The local backend environment uses Django's console email backend. OTP emails are printed in the backend logs:
+
+```powershell
+docker compose logs -f backend
+```
+
+Create the first platform admin:
+
+```powershell
+docker compose exec backend python manage.py createsuperuser
+```
+
+For real email delivery, configure SMTP values in `backend/.env`. Do not commit that file or any production credentials.
+
+## Stage 1 API and workflow
+
+See [Stage 1 authentication and onboarding](docs/stage-1-authentication.md) for OTP flow, endpoints, shopkeeper registration, invitations and admin approval.
 
 ## Repository layout
 
@@ -35,15 +53,11 @@ This repository is being built from scratch. The first delivery establishes the 
 backend/       Django project and domain apps
 frontend/      React + TypeScript application
 docs/          Architecture, business rules, API and operations
-infra/         Docker and deployment configuration
-.github/       CI workflows and contribution templates
+infra/         Deployment configuration (planned)
+.github/       CI workflows
 ```
 
-## Development
-
-The exact setup commands and environment variables will be added with the backend and frontend scaffolding. Never commit real secrets. Copy example environment files and supply local values.
-
-## Important invariants
+## Core product invariants
 
 1. A submitted order owns an immutable snapshot of its items, quantities and submitted prices.
 2. A customer's shopping list remains independent of submitted orders.
@@ -51,6 +65,6 @@ The exact setup commands and environment variables will be added with the backen
 4. Payment state is independent of order state.
 5. A shopkeeper cannot complete an order until payment is verified and the customer has confirmed parcel receipt.
 6. The backend is authoritative for permissions, allowed actions, totals and state transitions.
-7. Every sensitive business action is validated server-side and recorded for audit where appropriate.
+7. Sensitive business actions are validated server-side and recorded for audit where appropriate.
 
 See [Business rules](docs/business-rules.md), [Architecture](docs/architecture.md) and [Implementation plan](docs/implementation-plan.md).
