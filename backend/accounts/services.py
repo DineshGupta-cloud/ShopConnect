@@ -49,10 +49,11 @@ def request_otp(email, purpose, ip=None):
 
     now = timezone.now()
     recent = OTPChallenge.objects.filter(
-        email=email, purpose=purpose, created_at__gte=now - timedelta(seconds=OTP_COOLDOWN_SECONDS)
-    ).exists()
+        email=email, purpose=purpose, consumed_at__isnull=True,
+        expires_at__gt=now, created_at__gte=now - timedelta(seconds=OTP_COOLDOWN_SECONDS)
+    ).order_by("-created_at").first()
     if recent:
-        return True, "ACCEPTED"
+        return True, str(recent.id)
 
     from shops.models import CustomerInvitation, CustomerMembership, Shop
     eligible = False
