@@ -64,6 +64,7 @@ Add these under **Settings → Secrets and variables → Actions → Secrets**:
 Add this under **Settings → Secrets and variables → Actions → Variables**:
 
 - `VITE_API_BASE_URL`: full API base URL, for example `https://your-api-host.example/api/v1`.
+- `VERCEL_STAGING_DOMAIN`: stable staging hostname assigned to the Vercel project, without `https://`, for example `shopconnect-staging.example.com`.
 
 Keep credentials in GitHub Secrets or the hosting provider's secret manager. Never commit them to this repository.
 
@@ -83,7 +84,7 @@ The API CORS origin must match the deployed frontend origin exactly. If Vercel p
 2. Register a shopkeeper using an email address you control.
 3. Confirm the OTP arrives by email and verify it.
 4. Submit the shop details and confirm the shop is pending.
-5. Create a platform admin through a controlled one-time operational bootstrap. Do not expose an unauthenticated admin-creation endpoint.
+5. Create the first platform admin once: open the `shopconnect-api` service's Railway deployment shell/console and run `python manage.py createsuperuser`. Use a strong unique password. The account then signs in to the ShopConnect UI through the email OTP flow; do not expose an unauthenticated admin-creation endpoint.
 6. Approve the shop as admin.
 7. Sign in as the shopkeeper and invite a customer.
 8. Sign in as the invited customer.
