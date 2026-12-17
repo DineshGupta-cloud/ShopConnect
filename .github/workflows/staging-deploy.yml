@@ -81,11 +81,13 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VERCEL_STAGING_DOMAIN: ${{ vars.VERCEL_STAGING_DOMAIN }}
         run: |
           test -n "$VERCEL_TOKEN" || { echo "::error::Add VERCEL_TOKEN."; exit 1; }
           test -n "$VERCEL_ORG_ID" || { echo "::error::Add VERCEL_ORG_ID."; exit 1; }
           test -n "$VERCEL_PROJECT_ID" || { echo "::error::Add VERCEL_PROJECT_ID."; exit 1; }
           test -n "$VITE_API_BASE_URL" || { echo "::error::Add the VITE_API_BASE_URL repository variable."; exit 1; }
+          test -n "$VERCEL_STAGING_DOMAIN" || { echo "::error::Add the VERCEL_STAGING_DOMAIN repository variable."; exit 1; }
           case "$VITE_API_BASE_URL" in
             https://*) ;;
             *) echo "::error::VITE_API_BASE_URL must be an HTTPS API base URL ending in /api/v1."; exit 1 ;;
@@ -98,8 +100,12 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VERCEL_STAGING_DOMAIN: ${{ vars.VERCEL_STAGING_DOMAIN }}
         run: |
           npm install --global vercel
           vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
           vercel build --token="$VERCEL_TOKEN" --build-env VITE_API_BASE_URL="$VITE_API_BASE_URL"
-          vercel deploy --prebuilt --yes --token="$VERCEL_TOKEN"
+          DEPLOYMENT_URL="$(vercel deploy --prebuilt --yes --token="$VERCEL_TOKEN" | tail -n 1)"
+          test -n "$DEPLOYMENT_URL"
+          vercel alias set "$DEPLOYMENT_URL" "$VERCEL_STAGING_DOMAIN" --token="$VERCEL_TOKEN"
+          echo "Staging URL: https://$VERCEL_STAGING_DOMAIN" >> "$GITHUB_STEP_SUMMARY"
