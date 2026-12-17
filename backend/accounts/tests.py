@@ -54,6 +54,17 @@ class AuthenticationFlowTests(TestCase):
             CustomerInvitation.Status.ACCEPTED
         )
 
+    def test_resend_cooldown_returns_same_active_challenge(self):
+        email = "customer@example.com"
+        CustomerInvitation.objects.create(shop=self.shop, email=email, invited_by=self.owner)
+        challenge_id, _ = self.request_code(email)
+        repeated = self.client.post("/api/v1/otp/request/", {
+            "email": email, "purpose": "LOGIN"
+        }, format="json")
+        self.assertEqual(repeated.status_code, 202)
+        self.assertEqual(repeated.data["challenge_id"], challenge_id)
+        self.assertEqual(len(mail.outbox), 1)
+
     def test_invalid_otp_increments_attempt_count(self):
         email = "customer@example.com"
         CustomerInvitation.objects.create(shop=self.shop, email=email, invited_by=self.owner)
