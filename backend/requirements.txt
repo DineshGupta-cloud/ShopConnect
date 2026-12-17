@@ -1,0 +1,15 @@
+Django>=5.2,<5.3
+djangorestframework>=3.16,<3.17
+djangorestframework-simplejwt>=5.5,<6
+django-cors-headers>=4.7,<5
+django-environ>=0.12,<1
+mysqlclient>=2.2,<3
+celery[redis]>=5.5,<6
+redis>=6,<7
+gunicorn>=23,<24
+
+# Development and test tooling
+pytest>=8.4,<9
+pytest-django>=4.11,<5
+factory-boy>=3.3,<4
+ruff>=0.12,<1
