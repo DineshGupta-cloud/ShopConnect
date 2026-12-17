@@ -1,9 +1,7 @@
-from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
 from .models import OTPChallenge
 from .services import request_otp, verify_otp
-from shops.models import EmailVerificationGrant, Shop
 
 
 class OTPRequestSerializer(serializers.Serializer):
@@ -60,7 +58,8 @@ class ShopRegistrationSerializer(serializers.Serializer):
             if User.objects.filter(email__iexact=grant.email).exists():
                 raise serializers.ValidationError({"code": "EMAIL_ALREADY_REGISTERED"})
             user = User.objects.create_user(
-                username=grant.email, email=grant.email, first_name=validated_data["owner_name"]
+                username=grant.email.lower(), email=grant.email.lower(),
+                first_name=validated_data["owner_name"]
             )
             AccountProfile.objects.create(user=user, role=AccountProfile.Role.SHOPKEEPER)
             shop = Shop.objects.create(
