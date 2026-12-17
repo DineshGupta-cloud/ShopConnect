@@ -66,7 +66,7 @@ jobs:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         run: |
           npm install --global @railway/cli
-          railway up --service shopconnect-api --environment staging --detach
+          railway up --service shopconnect-api --environment staging --ci
 
   deploy-frontend:
     if: inputs.deploy_staging
@@ -105,7 +105,7 @@ jobs:
           npm install --global vercel
           vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
           vercel build --token="$VERCEL_TOKEN" --build-env VITE_API_BASE_URL="$VITE_API_BASE_URL"
-          DEPLOYMENT_URL="$(vercel deploy --prebuilt --yes --token="$VERCEL_TOKEN" | tail -n 1)"
+          DEPLOYMENT_URL="$(vercel deploy --prebuilt --yes --token="$VERCEL_TOKEN")"
           test -n "$DEPLOYMENT_URL"
           vercel alias set "$DEPLOYMENT_URL" "$VERCEL_STAGING_DOMAIN" --token="$VERCEL_TOKEN"
           echo "Staging URL: https://$VERCEL_STAGING_DOMAIN" >> "$GITHUB_STEP_SUMMARY"
