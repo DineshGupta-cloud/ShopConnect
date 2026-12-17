@@ -58,6 +58,5 @@ class CustomerInvitation(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["email"], condition=models.Q(status="PENDING"),
-                                    name="unique_pending_customer_invitation_email")
+            models.UniqueConstraint(fields=["email", "status"], name="unique_customer_invitation_email_status")
         ]
