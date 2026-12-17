@@ -14,6 +14,7 @@ from shops.models import CustomerInvitation, CustomerMembership, Shop
 class AuthenticationFlowTests(TestCase):
     def setUp(self):
         cache.clear()
+        mail.outbox.clear()
         self.client = APIClient()
         self.owner = get_user_model().objects.create_user(
             username="owner@example.com", email="owner@example.com", password="unused"
@@ -35,9 +36,7 @@ class AuthenticationFlowTests(TestCase):
 
     def test_invited_customer_can_verify_otp_and_is_linked_to_one_shop(self):
         email = "customer@example.com"
-        CustomerInvitation.objects.create(
-            shop=self.shop, email=email, invited_by=self.owner
-        )
+        CustomerInvitation.objects.create(shop=self.shop, email=email, invited_by=self.owner)
         challenge_id, code = self.request_code(email)
         response = self.client.post("/api/v1/otp/verify/", {
             "challenge_id": challenge_id, "code": code
@@ -55,9 +54,10 @@ class AuthenticationFlowTests(TestCase):
     def test_invalid_otp_increments_attempt_count(self):
         email = "customer@example.com"
         CustomerInvitation.objects.create(shop=self.shop, email=email, invited_by=self.owner)
-        challenge_id, _ = self.request_code(email)
+        challenge_id, valid_code = self.request_code(email)
+        wrong_code = "000000" if valid_code != "000000" else "000001"
         response = self.client.post("/api/v1/otp/verify/", {
-            "challenge_id": challenge_id, "code": "000000"
+            "challenge_id": challenge_id, "code": wrong_code
         }, format="json")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(OTPChallenge.objects.get(id=challenge_id).attempts, 1)
