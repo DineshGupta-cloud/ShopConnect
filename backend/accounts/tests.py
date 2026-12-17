@@ -105,7 +105,8 @@ class AuthenticationFlowTests(TestCase):
             "email": "not-invited@example.com", "purpose": "LOGIN"
         }, format="json")
         self.assertEqual(response.status_code, 202)
-        self.assertTrue(response.data["challenge_id"])\n        self.assertEqual(OTPChallenge.objects.count(), 0)
+        self.assertTrue(response.data["challenge_id"])
+        self.assertEqual(OTPChallenge.objects.count(), 0)
         self.assertEqual(len(mail.outbox), 0)
 
 
