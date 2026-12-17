@@ -46,6 +46,10 @@ class InviteCustomerView(generics.GenericAPIView):
             email__iexact=email, status=CustomerInvitation.Status.ACCEPTED
         ).exists():
             return Response({"code": "CUSTOMER_ALREADY_LINKED"}, status=409)
+        if CustomerInvitation.objects.filter(
+            email__iexact=email, status=CustomerInvitation.Status.PENDING
+        ).exclude(shop=shop).exists():
+            return Response({"code": "CUSTOMER_INVITED_TO_ANOTHER_SHOP"}, status=409)
 
         invitation, created = CustomerInvitation.objects.get_or_create(
             shop=shop, email=email, status=CustomerInvitation.Status.PENDING,
