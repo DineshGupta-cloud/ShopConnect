@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2, LogOut, Mail, ShieldCheck, Store, Users } from "lucide-react";
 import { api, authHeaders, errorMessage } from "../../api/client";
 
@@ -102,7 +102,7 @@ export default function AuthPage() {
     }
   }
 
-  async function registerShop(event: React.FormEvent<HTMLFormElement>) {
+  async function registerShop(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError("");
@@ -115,7 +115,7 @@ export default function AuthPage() {
         address,
         pin_code: pinCode,
       });
-      setNotice("Your shop registration has been submitted. It will become active after admin approval.");
+      setNotice("Your shop registration has been submitted. It will become active after admin approval. Sign in with this email to check its status.");
       setStage("email");
       setMode("customer");
       setSignupToken("");
@@ -126,7 +126,7 @@ export default function AuthPage() {
     }
   }
 
-  async function inviteCustomer(event: React.FormEvent<HTMLFormElement>) {
+  async function inviteCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!accessToken) return;
     setBusy(true);
@@ -213,7 +213,7 @@ export default function AuthPage() {
             <h2>Welcome to ShopConnect</h2>
             <p className="muted">Continue with your email address.</p>
             <div className="mode-switch">
-              <button className={mode === "customer" ? "selected" : ""} onClick={() => setMode("customer")} type="button">Customer</button>
+              <button className={mode === "customer" ? "selected" : ""} onClick={() => setMode("customer")} type="button">Sign in</button>
               <button className={mode === "shopkeeper" ? "selected" : ""} onClick={() => setMode("shopkeeper")} type="button">Register your shop</button>
             </div>
             <label className="field-label" htmlFor="email">Email address</label>
@@ -222,7 +222,7 @@ export default function AuthPage() {
               {busy ? "Sending..." : "Send verification code"} <ArrowRight size={17} />
             </button>
             <p className="fine-print">
-              Customers must be invited by their shopkeeper. Shopkeeper registrations require admin approval.
+              Customers must be invited by their shopkeeper. Existing shopkeepers and platform admins also sign in here. New shop registrations require admin approval.
             </p>
           </section>
         </section>
