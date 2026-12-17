@@ -45,13 +45,14 @@ def request_otp(email, purpose, ip=None):
     email = email.strip().lower()
     if not _check_request_limit(email, ip):
         return False, "RATE_LIMITED"
+    _increment_request_limit(email, ip)
 
     now = timezone.now()
     recent = OTPChallenge.objects.filter(
         email=email, purpose=purpose, created_at__gte=now - timedelta(seconds=OTP_COOLDOWN_SECONDS)
     ).exists()
     if recent:
-        return False, "COOLDOWN"
+        return True, "ACCEPTED"
 
     from shops.models import CustomerInvitation, CustomerMembership, Shop
     eligible = False
@@ -69,7 +70,6 @@ def request_otp(email, purpose, ip=None):
     elif purpose == OTPChallenge.Purpose.SHOPKEEPER_SIGNUP:
         eligible = not get_user_model().objects.filter(email__iexact=email).exists()
 
-    _increment_request_limit(email, ip)
     if not eligible:
         return True, "ACCEPTED"
 
