@@ -46,8 +46,4 @@ class Migration(migrations.Migration):
                 ("shop", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="invitations", to="shops.shop")),
             ],
         ),
-        migrations.AddConstraint(
-            model_name="customerinvitation",
-            constraint=models.UniqueConstraint(condition=models.Q(("status", "PENDING")), fields=("shop", "email"), name="unique_pending_shop_invitation"),
-        ),
     ]
