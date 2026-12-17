@@ -56,6 +56,7 @@ def request_otp(email, purpose, ip=None):
     from shops.models import CustomerInvitation, CustomerMembership, Shop
     eligible = False
     if purpose == OTPChallenge.Purpose.LOGIN:
+        User = get_user_model()
         eligible = (
             CustomerInvitation.objects.filter(
                 email=email, status=CustomerInvitation.Status.PENDING,
@@ -63,11 +64,11 @@ def request_otp(email, purpose, ip=None):
             ).exists()
             or CustomerMembership.objects.filter(user__email__iexact=email).exists()
             or Shop.objects.filter(owner__email__iexact=email).exists()
+            or User.objects.filter(email__iexact=email, is_staff=True).exists()
         )
     elif purpose == OTPChallenge.Purpose.SHOPKEEPER_SIGNUP:
         eligible = not get_user_model().objects.filter(email__iexact=email).exists()
 
-    # Count all requests, including unknown addresses, to reduce enumeration and abuse.
     _increment_request_limit(email, ip)
     if not eligible:
         return True, "ACCEPTED"
@@ -136,13 +137,9 @@ def verify_otp(challenge_id, raw_code):
             invitation.save(update_fields=["status"])
         else:
             profile = AccountProfile.objects.filter(user=user).first()
-            if profile is None and invitation is not None:
-                profile = AccountProfile.objects.create(user=user, role=AccountProfile.Role.CUSTOMER)
             if profile is None:
-                profile = AccountProfile.objects.create(
-                    user=user,
-                    role=AccountProfile.Role.ADMIN if user.is_superuser else AccountProfile.Role.CUSTOMER
-                )
+                default_role = AccountProfile.Role.ADMIN if user.is_staff else AccountProfile.Role.CUSTOMER
+                profile = AccountProfile.objects.create(user=user, role=default_role)
             if profile.role == AccountProfile.Role.CUSTOMER and not CustomerMembership.objects.filter(user=user).exists():
                 if invitation is None:
                     return None, "INVITATION_REQUIRED"
