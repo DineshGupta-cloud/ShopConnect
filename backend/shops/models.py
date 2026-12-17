@@ -5,6 +5,10 @@ from django.db import models
 from django.utils import timezone
 
 
+def default_invitation_expiry():
+    return timezone.now() + timedelta(days=7)
+
+
 class Shop(models.Model):
     class Status(models.TextChoices):
         PENDING = "PENDING", "Pending approval"
@@ -49,7 +53,7 @@ class CustomerInvitation(models.Model):
     email = models.EmailField(db_index=True)
     invited_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
-    expires_at = models.DateTimeField(default=lambda: timezone.now() + timedelta(days=7))
+    expires_at = models.DateTimeField(default=default_invitation_expiry)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
