@@ -5,7 +5,7 @@ services:
     environment:
       MYSQL_DATABASE: shopconnect
       MYSQL_USER: shopconnect
-      MYSQL_PASSWORD: ${DB_PASSWORD:-local-dev-password}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-change-me}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-local-root-password}
     ports:
       - "3306:3306"
