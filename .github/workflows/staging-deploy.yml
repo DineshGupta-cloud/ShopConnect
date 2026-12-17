@@ -1,0 +1,105 @@
+name: ShopConnect Staging Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_staging:
+        description: Deploy backend to Railway and frontend to Vercel staging
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Validate backend dependencies and Django configuration
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt
+          EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend python manage.py check
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Validate frontend
+        working-directory: frontend
+        run: |
+          npm install
+          npm run typecheck
+          npm run lint
+          npm run build
+
+  deploy-backend:
+    if: inputs.deploy_staging
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Railway configuration
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          test -n "$RAILWAY_TOKEN" || {
+            echo "::error::Add the RAILWAY_TOKEN repository secret before deploying."
+            exit 1
+          }
+
+      - name: Deploy API to Railway staging
+        working-directory: backend
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          npm install --global @railway/cli
+          railway up --service shopconnect-api --environment staging --detach
+
+  deploy-frontend:
+    if: inputs.deploy_staging
+    needs: deploy-backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Vercel configuration
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+        run: |
+          test -n "$VERCEL_TOKEN" || { echo "::error::Add VERCEL_TOKEN."; exit 1; }
+          test -n "$VERCEL_ORG_ID" || { echo "::error::Add VERCEL_ORG_ID."; exit 1; }
+          test -n "$VERCEL_PROJECT_ID" || { echo "::error::Add VERCEL_PROJECT_ID."; exit 1; }
+          test -n "$VITE_API_BASE_URL" || { echo "::error::Add the VITE_API_BASE_URL repository variable."; exit 1; }
+          case "$VITE_API_BASE_URL" in
+            https://*) ;;
+            *) echo "::error::VITE_API_BASE_URL must be an HTTPS API base URL ending in /api/v1."; exit 1 ;;
+          esac
+
+      - name: Deploy frontend preview to Vercel
+        working-directory: frontend
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+        run: |
+          npm install --global vercel
+          vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
+          vercel build --token="$VERCEL_TOKEN" --build-env VITE_API_BASE_URL="$VITE_API_BASE_URL"
+          vercel deploy --prebuilt --yes --token="$VERCEL_TOKEN"
