@@ -10,6 +10,39 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: shopconnect
+          MYSQL_USER: shopconnect
+          MYSQL_PASSWORD: shopconnect-ci-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DB_ENGINE: django.db.backends.mysql
+      DB_NAME: shopconnect
+      DB_USER: shopconnect
+      DB_PASSWORD: shopconnect-ci-password
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      REDIS_URL: redis://127.0.0.1:6379/0
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
     defaults:
       run:
         working-directory: backend
