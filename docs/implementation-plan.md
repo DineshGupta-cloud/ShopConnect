@@ -11,7 +11,7 @@ This plan follows the approved rules in [business-rules.md](business-rules.md). 
 
 ## Stage 1 — Identity and shop onboarding
 
-**Implementation status:** Initial backend and frontend flows are committed on `feature/stage-1-auth-onboarding`. Treat this stage as in progress until CI and local MySQL/SMTP integration checks pass.
+**Implementation status:** Initial backend and frontend flows are committed. GitHub Actions passed on the Stage 1 pull request (9 backend tests; frontend typecheck, lint and production build all passed). Stage 1 remains in progress until local MySQL/SMTP integration checks and production session/security review are completed.
 
 - [x] Email OTP challenge: six-digit cryptographic code, hashed storage, five-minute expiry, one-time use and five-attempt limit.
 - [x] Resend cooldown and email/IP request throttling through Redis cache.
@@ -23,7 +23,7 @@ This plan follows the approved rules in [business-rules.md](business-rules.md). 
 - [x] Admin pending-shop queue and approve/reject actions; rejection requires a reason.
 - [x] Customer, shopkeeper and admin initial React screens.
 - [x] Initial automated tests for OTP, customer invitation, shop registration, role denial and shop approval.
-- [ ] Run CI; resolve all backend and frontend failures.
+- [x] Run GitHub Actions CI: Django checks and 9 backend tests passed; frontend typecheck, lint and production build passed.
 - [ ] Verify migrations and API flows against MySQL 8.4.
 - [ ] Verify SMTP delivery, rate limits across multiple backend workers, and JWT refresh/rotation.
 - [ ] Add production-grade session handling, audit events for onboarding and admin review, and full security review before public release.
