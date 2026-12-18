@@ -1,6 +1,6 @@
 from decimal import Decimal, InvalidOperation
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, transaction, models
+from django.db import IntegrityError, transaction, models, models
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -11,7 +11,7 @@ from django.utils import timezone
 from catalogue.models import Product
 from shops.models import CustomerMembership, Shop
 from shops.permissions import IsCustomer, IsShopkeeper
-from .models import CustomerOrder, ShoppingList, ShoppingListItem, OrderAmendment, OrderEvent, StockReservation, PaymentRecord
+from .models import CustomerOrder, ShoppingList, ShoppingListItem, OrderAmendment, OrderEvent, StockReservation, PaymentRecord, PaymentRecord
 from .serializers import (
     CustomerOrderSerializer, ShoppingListCreateSerializer, ShoppingListItemQuantitySerializer,
     ShoppingListItemSerializer, ShoppingListItemWriteSerializer, ShoppingListSerializer,
@@ -584,4 +584,119 @@ class ShopOrderCompleteView(APIView):
             order.save(update_fields=["status", "version", "updated_at"])
             OrderEvent.objects.create(order=order, actor=request.user, event_type="ORDER_COMPLETED",
                 from_status=previous, to_status=order.status)
+        return Response(CustomerOrderSerializer(order).data)
+
+
+
+class ShopOrderMarkPackedView(APIView):
+    permission_classes=[permissions.IsAuthenticated,IsShopkeeper]
+    def post(self,request,pk):
+        shop=Shop.objects.filter(owner=request.user,status=Shop.Status.APPROVED).first()
+        if not shop: return Response({"code":"APPROVED_SHOP_REQUIRED"},status=403)
+        with transaction.atomic():
+            order=get_object_or_404(CustomerOrder.objects.select_for_update(),pk=pk,shop=shop)
+            if order.status!=CustomerOrder.Status.PROCESSING: return Response({"code":"ORDER_MUST_BE_PROCESSING"},status=409)
+            ids=request.data.get("checked_item_ids")
+            expected=set(order.items.values_list("id",flat=True))
+            if not isinstance(ids,list) or set(ids)!=expected or len(ids)!=len(expected):
+                return Response({"code":"PACKING_CHECKLIST_INCOMPLETE","required_item_ids":sorted(expected)},status=400)
+            order.items.update(packed_checked_at=timezone.now(),packed_checked_by=request.user)
+            previous=order.status; order.status=CustomerOrder.Status.PACKED; order.version+=1
+            order.save(update_fields=["status","version","updated_at"])
+            OrderEvent.objects.create(order=order,actor=request.user,event_type="ORDER_PACKED",from_status=previous,to_status=order.status,
+                details={"checked_item_ids":sorted(expected)})
+        return Response(CustomerOrderSerializer(order).data)
+
+
+class CustomerPaymentCreateView(APIView):
+    permission_classes=[permissions.IsAuthenticated,IsCustomer]
+    def post(self,request,pk):
+        try: amount=Decimal(str(request.data.get("amount")))
+        except (InvalidOperation,TypeError): return Response({"code":"INVALID_PAYMENT_AMOUNT"},status=400)
+        method=request.data.get("method"); reference=str(request.data.get("reference","")).strip()
+        key=str(request.data.get("idempotency_key","")).strip()
+        if amount<=0 or amount!=amount.quantize(Decimal("0.01")) or method not in PaymentRecord.Method.values or not key or len(key)>80:
+            return Response({"code":"INVALID_PAYMENT_DETAILS"},status=400)
+        if method==PaymentRecord.Method.UPI and not reference: return Response({"code":"UPI_REFERENCE_REQUIRED"},status=400)
+        with transaction.atomic():
+            order=get_object_or_404(CustomerOrder.objects.select_for_update(),pk=pk,customer=request.user)
+            existing=PaymentRecord.objects.filter(idempotency_key=key).first()
+            if existing:
+                if existing.order_id!=order.id or existing.submitted_by_id!=request.user.id: return Response({"code":"IDEMPOTENCY_KEY_CONFLICT"},status=409)
+                return Response(PaymentRecordSerializer(existing).data,status=200)
+            if order.status!=CustomerOrder.Status.PACKED: return Response({"code":"PAYMENT_ONLY_AFTER_PACKED"},status=409)
+            verified=order.payments.filter(status=PaymentRecord.Status.VERIFIED).aggregate(total=models.Sum("amount"))["total"] or Decimal("0.00")
+            pending=order.payments.filter(status=PaymentRecord.Status.PENDING).aggregate(total=models.Sum("amount"))["total"] or Decimal("0.00")
+            if verified+pending+amount>order.subtotal:
+                return Response({"code":"PAYMENT_EXCEEDS_OUTSTANDING","outstanding_amount":str(max(Decimal("0.00"),order.subtotal-verified-pending))},status=409)
+            payment=PaymentRecord.objects.create(order=order,submitted_by=request.user,amount=amount,method=method,reference=reference,idempotency_key=key)
+            OrderEvent.objects.create(order=order,actor=request.user,event_type="PAYMENT_SUBMITTED",details={"payment_id":payment.id,"amount":str(amount),"method":method})
+        return Response(PaymentRecordSerializer(payment).data,status=201)
+
+
+class ShopPaymentDecisionView(APIView):
+    permission_classes=[permissions.IsAuthenticated,IsShopkeeper]
+    def post(self,request,pk,payment_id):
+        decision=request.data.get("decision")
+        if decision not in ("VERIFY","REJECT"): return Response({"code":"INVALID_PAYMENT_DECISION"},status=400)
+        shop=Shop.objects.filter(owner=request.user,status=Shop.Status.APPROVED).first()
+        if not shop: return Response({"code":"APPROVED_SHOP_REQUIRED"},status=403)
+        with transaction.atomic():
+            order=get_object_or_404(CustomerOrder.objects.select_for_update(),pk=pk,shop=shop)
+            payment=get_object_or_404(PaymentRecord.objects.select_for_update(),pk=payment_id,order=order)
+            if order.status!=CustomerOrder.Status.PACKED or payment.status!=PaymentRecord.Status.PENDING:
+                return Response({"code":"PAYMENT_NOT_ACTIONABLE"},status=409)
+            if decision=="VERIFY":
+                verified=order.payments.filter(status=PaymentRecord.Status.VERIFIED).aggregate(total=models.Sum("amount"))["total"] or Decimal("0.00")
+                if verified+payment.amount>order.subtotal: return Response({"code":"PAYMENT_EXCEEDS_PAYABLE_TOTAL"},status=409)
+                payment.status=PaymentRecord.Status.VERIFIED; payment.verified_by=request.user; payment.verified_at=timezone.now()
+            else: payment.status=PaymentRecord.Status.REJECTED
+            payment.verification_note=str(request.data.get("note",""))[:500]
+            payment.save(update_fields=["status","verified_by","verified_at","verification_note"])
+            OrderEvent.objects.create(order=order,actor=request.user,event_type="PAYMENT_VERIFIED" if decision=="VERIFY" else "PAYMENT_REJECTED",
+                details={"payment_id":payment.id,"amount":str(payment.amount),"note":payment.verification_note})
+        return Response(PaymentRecordSerializer(payment).data)
+
+
+class ShopOrderHandoverView(APIView):
+    permission_classes=[permissions.IsAuthenticated,IsShopkeeper]
+    def post(self,request,pk):
+        shop=Shop.objects.filter(owner=request.user,status=Shop.Status.APPROVED).first()
+        if not shop: return Response({"code":"APPROVED_SHOP_REQUIRED"},status=403)
+        with transaction.atomic():
+            order=get_object_or_404(CustomerOrder.objects.select_for_update(),pk=pk,shop=shop)
+            if order.status!=CustomerOrder.Status.PACKED: return Response({"code":"ORDER_MUST_BE_PACKED"},status=409)
+            paid=order.payments.filter(status=PaymentRecord.Status.VERIFIED).aggregate(total=models.Sum("amount"))["total"] or Decimal("0.00")
+            if paid<order.subtotal: return Response({"code":"PAYMENT_NOT_SETTLED","payable_total":str(order.subtotal),"verified_paid_total":str(paid),"outstanding_amount":str(order.subtotal-paid)},status=409)
+            previous=order.status; order.status=CustomerOrder.Status.HANDED_OVER; order.version+=1
+            order.save(update_fields=["status","version","updated_at"])
+            OrderEvent.objects.create(order=order,actor=request.user,event_type="ORDER_HANDED_OVER",from_status=previous,to_status=order.status)
+        return Response(CustomerOrderSerializer(order).data)
+
+
+class CustomerParcelReceivedView(APIView):
+    permission_classes=[permissions.IsAuthenticated,IsCustomer]
+    def post(self,request,pk):
+        with transaction.atomic():
+            order=get_object_or_404(CustomerOrder.objects.select_for_update(),pk=pk,customer=request.user)
+            if order.status!=CustomerOrder.Status.HANDED_OVER: return Response({"code":"ORDER_NOT_HANDED_OVER"},status=409)
+            previous=order.status; order.status=CustomerOrder.Status.PARCEL_RECEIVED; order.version+=1
+            order.save(update_fields=["status","version","updated_at"])
+            OrderEvent.objects.create(order=order,actor=request.user,event_type="PARCEL_RECEIVED",from_status=previous,to_status=order.status)
+        return Response(CustomerOrderSerializer(order).data)
+
+
+class ShopOrderCompleteView(APIView):
+    permission_classes=[permissions.IsAuthenticated,IsShopkeeper]
+    def post(self,request,pk):
+        shop=Shop.objects.filter(owner=request.user,status=Shop.Status.APPROVED).first()
+        if not shop: return Response({"code":"APPROVED_SHOP_REQUIRED"},status=403)
+        with transaction.atomic():
+            order=get_object_or_404(CustomerOrder.objects.select_for_update(),pk=pk,shop=shop)
+            if order.status!=CustomerOrder.Status.PARCEL_RECEIVED: return Response({"code":"CUSTOMER_RECEIPT_CONFIRMATION_REQUIRED"},status=409)
+            paid=order.payments.filter(status=PaymentRecord.Status.VERIFIED).aggregate(total=models.Sum("amount"))["total"] or Decimal("0.00")
+            if paid<order.subtotal: return Response({"code":"PAYMENT_NOT_SETTLED"},status=409)
+            previous=order.status; order.status=CustomerOrder.Status.COMPLETED; order.version+=1
+            order.save(update_fields=["status","version","updated_at"])
+            OrderEvent.objects.create(order=order,actor=request.user,event_type="ORDER_COMPLETED",from_status=previous,to_status=order.status)
         return Response(CustomerOrderSerializer(order).data)
