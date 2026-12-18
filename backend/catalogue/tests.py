@@ -77,7 +77,7 @@ class CatalogueApiTests(TestCase):
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data["sku"], "RICE-001")
         self.assertEqual(response.data["shop"], self.shop.id)
-        self.assertEqual(response.data["stock_quantity"], 0)
+        self.assertEqual(response.data["stock_quantity"], "0.000")
 
     def test_duplicate_sku_is_rejected_within_same_shop(self):
         self.authenticate(self.shopkeeper)
