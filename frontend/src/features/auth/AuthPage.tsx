@@ -306,7 +306,9 @@ export default function AuthPage() {
             </section>
           )}
 
-          {(profile.role === "CUSTOMER" || profile.role === "SHOPKEEPER") && <OrderWorkflow accessToken={accessToken} role={profile.role} />}\n\n          {profile.role === "ADMIN" && (
+          {(profile.role === "CUSTOMER" || profile.role === "SHOPKEEPER") && <OrderWorkflow accessToken={accessToken} role={profile.role} />}
+
+          {profile.role === "ADMIN" && (
             <section className="dashboard-card">
               <h2><ShieldCheck size={20} /> Shops awaiting approval</h2>
               {pendingShops.length === 0 && <p className="muted">There are no pending shop registrations.</p>}
