@@ -297,7 +297,8 @@ class ShoppingListAndOrderApiTests(TestCase):
         self.rice.refresh_from_db()
         self.assertEqual(self.rice.stock_quantity, Decimal("1"))
         self.assertEqual(CustomerOrder.objects.get(pk=order_id).status, CustomerOrder.Status.ACCEPTED)
-\n    def _stage4_order(self):
+
+    def _stage4_order(self):
         order_id=self.create_pending_order()
         self.client.force_authenticate(user=self.shopkeeper)
         self.client.post(f"/api/v1/shops/me/orders/{order_id}/decision/",{"decision":"ACCEPT"},format="json")
