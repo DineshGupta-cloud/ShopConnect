@@ -48,7 +48,7 @@ class CustomerOrder(models.Model):
         PROCESSING = "PROCESSING", "Processing"
         PACKED = "PACKED", "Packed"
         READY_FOR_HANDOVER = "READY_FOR_HANDOVER", "Ready for handover"
-        HANDED_OVER = "HANDED_OVER", "Handed over to customer"\n        PARCEL_RECEIVED = "PARCEL_RECEIVED", "Parcel received"\n        COMPLETED = "COMPLETED", "Completed"
+        COMPLETED = "COMPLETED", "Completed"
         CANCELLED = "CANCELLED", "Cancelled"
 
     order_number = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
@@ -78,7 +78,7 @@ class OrderItem(models.Model):
     line_total = models.DecimalField(max_digits=12, decimal_places=2)
     fulfilment_quantity = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
     fulfilment_product = models.ForeignKey("catalogue.Product", null=True, blank=True, on_delete=models.PROTECT, related_name="fulfilment_order_items")
-    fulfilment_unit_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)\n    packed_checked_at = models.DateTimeField(null=True, blank=True)\n    packed_checked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="packed_order_items")
+    fulfilment_unit_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
 
     class Meta:
         ordering = ["id"]
@@ -123,30 +123,3 @@ class StockReservation(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["order_item"], name="unique_stock_reservation_per_order_item")]
-
-
-class PaymentRecord(models.Model):
-    class Method(models.TextChoices):
-        CASH = "CASH", "Cash"
-        UPI = "UPI", "UPI"
-
-    class Status(models.TextChoices):
-        PENDING = "PENDING", "Pending verification"
-        VERIFIED = "VERIFIED", "Verified"
-        REJECTED = "REJECTED", "Rejected"
-
-    order = models.ForeignKey(CustomerOrder, on_delete=models.PROTECT, related_name="payments")
-    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="submitted_shopconnect_payments")
-    amount = models.DecimalField(max_digits=12, decimal_places=2)
-    method = models.CharField(max_length=8, choices=Method.choices)
-    reference = models.CharField(max_length=120, blank=True)
-    idempotency_key = models.CharField(max_length=80, unique=True)
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
-    verification_note = models.CharField(max_length=500, blank=True)
-    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="verified_shopconnect_payments")
-    submitted_at = models.DateTimeField(auto_now_add=True)
-    verified_at = models.DateTimeField(null=True, blank=True)
-
-    class Meta:
-        ordering = ["submitted_at", "id"]
-        constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="payment_amount_positive")]

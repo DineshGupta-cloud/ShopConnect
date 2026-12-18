@@ -518,7 +518,7 @@ class ShopPaymentDecisionView(APIView):
                 payment.status = PaymentRecord.Status.REJECTED
             payment.verification_note = str(request.data.get("note", ""))[:500]
             payment.save(update_fields=["status", "verified_by", "verified_at", "verification_note"])
-            OrderEvent.objects.create(order=order, actor=request.user, event_type=f"PAYMENT_{decision}D",
+            OrderEvent.objects.create(order=order, actor=request.user, event_type="PAYMENT_VERIFIED" if decision == "VERIFY" else "PAYMENT_REJECTED",
                 details={"payment_id": payment.id, "amount": str(payment.amount), "note": payment.verification_note})
         return Response(PaymentRecordSerializer(payment).data)
 
