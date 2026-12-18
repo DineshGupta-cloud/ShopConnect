@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2, LogOut, Mail, ShieldCheck, Store, Users } from "lucide-react";
 import { api, authHeaders, errorMessage } from "../../api/client";
+import OrderWorkflow from "../orders/OrderWorkflow";
 
 type Mode = "customer" | "shopkeeper";
 type Stage = "email" | "otp" | "registration" | "dashboard";
@@ -305,7 +306,7 @@ export default function AuthPage() {
             </section>
           )}
 
-          {profile.role === "ADMIN" && (
+          {(profile.role === "CUSTOMER" || profile.role === "SHOPKEEPER") && <OrderWorkflow accessToken={accessToken} role={profile.role} />}\n\n          {profile.role === "ADMIN" && (
             <section className="dashboard-card">
               <h2><ShieldCheck size={20} /> Shops awaiting approval</h2>
               {pendingShops.length === 0 && <p className="muted">There are no pending shop registrations.</p>}

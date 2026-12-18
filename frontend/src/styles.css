@@ -100,3 +100,26 @@ footer { padding: 24px 0; border-top: 1px solid #e8ebe4; color: #879188; font-si
   .dashboard-heading { align-items: flex-start; flex-direction: column; }
   .review-actions { grid-template-columns: 1fr 1fr; }
 }
+
+
+/* Stage 4 order, packing and settlement workspace */
+.orders-workspace { margin-top: 28px; }
+.orders-workspace h2 { display:flex; align-items:center; gap:9px; font-size:22px; }
+.order-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:16px; margin-top:16px; }
+.order-card { padding:20px; border:1px solid #e3e9e1; border-radius:16px; background:#fff; }
+.order-card h3 { margin:0 0 6px; }
+.order-meta { color:#718077; font-size:13px; margin:4px 0 14px; }
+.order-status { display:inline-flex; padding:5px 9px; border-radius:999px; background:#edf4ee; color:#28613c; font-size:11px; font-weight:750; letter-spacing:.4px; }
+.order-lines { display:grid; gap:8px; padding:12px 0; border-top:1px solid #edf0eb; border-bottom:1px solid #edf0eb; }
+.order-line { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:13px; }
+.order-line label { display:flex; align-items:center; gap:8px; }
+.order-totals { display:grid; gap:5px; margin:13px 0; font-size:13px; }
+.order-totals strong { font-size:16px; }
+.order-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+.order-actions .primary-button,.order-actions .secondary-button { min-height:40px; padding:0 13px; font-size:13px; }
+.order-payment-form { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:12px; }
+.order-payment-form input,.order-payment-form select { width:100%; min-width:0; padding:11px; border:1px solid #dce4dc; border-radius:9px; background:#fff; }
+.order-payment-form .wide { grid-column:1/-1; }
+.payment-row { display:flex; justify-content:space-between; gap:10px; font-size:12px; padding:7px 0; border-bottom:1px solid #f0f2ef; }
+.empty-orders { padding:22px; border:1px dashed #d6dfd5; border-radius:14px; color:#6d7a70; background:#fff; }
+@media(max-width:600px){.order-payment-form{grid-template-columns:1fr}.order-payment-form .wide{grid-column:auto}}
