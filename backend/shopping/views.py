@@ -13,7 +13,7 @@ from shops.models import CustomerMembership, Shop
 from shops.permissions import IsCustomer, IsShopkeeper
 from .models import CustomerOrder, ShoppingList, ShoppingListItem, OrderAmendment, OrderEvent, StockReservation, PaymentRecord
 from .serializers import (
-    CustomerOrderSerializer, ShoppingListCreateSerializer, ShoppingListItemQuantitySerializer,
+    CustomerOrderSerializer, PaymentRecordSerializer, ShoppingListCreateSerializer, ShoppingListItemQuantitySerializer,
     ShoppingListItemSerializer, ShoppingListItemWriteSerializer, ShoppingListSerializer,
 )
 from .services import submit_shopping_list
