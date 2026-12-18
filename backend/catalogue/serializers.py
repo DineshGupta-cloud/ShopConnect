@@ -57,7 +57,7 @@ class ProductWriteSerializer(serializers.ModelSerializer):
 
 
 class StockAdjustmentInputSerializer(serializers.Serializer):
-    delta = serializers.IntegerField(min_value=-1000000, max_value=1000000)
+    delta = serializers.DecimalField(max_digits=12, decimal_places=3)
     reason = serializers.CharField(min_length=5, max_length=250, trim_whitespace=True)
 
     def validate_delta(self, value):

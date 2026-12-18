@@ -178,3 +178,122 @@ class ShoppingListAndOrderApiTests(TestCase):
         shop_orders = self.client.get("/api/v1/shops/me/orders/")
         self.assertEqual(shop_orders.status_code, 200)
         self.assertEqual(shop_orders.data[0]["id"], created.data["id"])
+
+
+    def create_pending_order(self, product=None, quantity="2"):
+        product = product or self.rice
+        list_id = self.create_list().data["id"]
+        self.client.post(
+            f"/api/v1/shopping-lists/{list_id}/items/",
+            {"product": product.id, "quantity": quantity}, format="json",
+        )
+        response = self.client.post(f"/api/v1/shopping-lists/{list_id}/submit/", {}, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        return response.data["id"]
+
+    def shopkeeper_client(self):
+        self.client.force_authenticate(user=self.shopkeeper)
+
+    def test_shopkeeper_can_accept_and_reject_pending_orders(self):
+        order_id = self.create_pending_order()
+        self.shopkeeper_client()
+        accepted = self.client.post(
+            f"/api/v1/shops/me/orders/{order_id}/decision/",
+            {"decision": "ACCEPT"}, format="json",
+        )
+        self.assertEqual(accepted.status_code, 200, accepted.data)
+        self.assertEqual(accepted.data["status"], CustomerOrder.Status.ACCEPTED)
+        self.assertEqual(self.client.post(
+            f"/api/v1/shops/me/orders/{order_id}/decision/",
+            {"decision": "REJECT"}, format="json",
+        ).status_code, 409)
+
+    def test_customer_can_cancel_only_pending_order(self):
+        order_id = self.create_pending_order()
+        cancelled = self.client.post(f"/api/v1/orders/{order_id}/cancel/", {}, format="json")
+        self.assertEqual(cancelled.status_code, 200)
+        self.assertEqual(cancelled.data["status"], CustomerOrder.Status.CANCELLED)
+        another_id = self.create_pending_order()
+        self.shopkeeper_client()
+        self.client.post(f"/api/v1/shops/me/orders/{another_id}/decision/", {"decision": "ACCEPT"}, format="json")
+        self.client.force_authenticate(user=self.customer)
+        denied = self.client.post(f"/api/v1/orders/{another_id}/cancel/", {}, format="json")
+        self.assertEqual(denied.status_code, 409)
+
+    def test_customer_amendment_requires_shopkeeper_approval(self):
+        order_id = self.create_pending_order()
+        self.shopkeeper_client()
+        self.client.post(f"/api/v1/shops/me/orders/{order_id}/decision/", {"decision": "ACCEPT"}, format="json")
+        self.client.force_authenticate(user=self.customer)
+        order = CustomerOrder.objects.get(pk=order_id)
+        item = order.items.get()
+        requested = self.client.post(
+            f"/api/v1/orders/{order_id}/amendments/",
+            {"items": [{"order_item_id": item.id, "quantity": "3"}]}, format="json",
+        )
+        self.assertEqual(requested.status_code, 201, requested.data)
+        self.shopkeeper_client()
+        decided = self.client.post(
+            f"/api/v1/shops/me/orders/{order_id}/amendments/{requested.data['id']}/decision/",
+            {"approve": True}, format="json",
+        )
+        self.assertEqual(decided.status_code, 200, decided.data)
+        item.refresh_from_db()
+        self.assertEqual(item.quantity, Decimal("3"))
+        self.assertEqual(CustomerOrder.objects.get(pk=order_id).subtotal, Decimal("256.50"))
+
+    def test_batch_shortage_decisions_reduce_and_remove_items_together(self):
+        list_id = self.create_list().data["id"]
+        for product, quantity in ((self.rice, "2"), (self.oil, "1")):
+            self.client.post(f"/api/v1/shopping-lists/{list_id}/items/",
+                             {"product": product.id, "quantity": quantity}, format="json")
+        order_id = self.client.post(f"/api/v1/shopping-lists/{list_id}/submit/", {}, format="json").data["id"]
+        self.shopkeeper_client()
+        self.client.post(f"/api/v1/shops/me/orders/{order_id}/decision/", {"decision": "ACCEPT"}, format="json")
+        order = CustomerOrder.objects.get(pk=order_id)
+        rice_line = order.items.get(product=self.rice)
+        oil_line = order.items.get(product=self.oil)
+        resolved = self.client.post(
+            f"/api/v1/shops/me/orders/{order_id}/shortages/resolve/",
+            {"decisions": [
+                {"order_item_id": rice_line.id, "action": "REDUCE", "quantity": "1"},
+                {"order_item_id": oil_line.id, "action": "REMOVE"},
+            ]}, format="json",
+        )
+        self.assertEqual(resolved.status_code, 200, resolved.data)
+        self.assertEqual(Decimal(resolved.data["subtotal"]), Decimal("85.50"))
+        rice_line.refresh_from_db()
+        oil_line.refresh_from_db()
+        self.assertEqual(rice_line.fulfilment_quantity, Decimal("1"))
+        self.assertEqual(oil_line.fulfilment_quantity, Decimal("0"))
+
+    def test_stock_is_reserved_only_when_processing_starts_and_only_once(self):
+        order_id = self.create_pending_order(quantity="3")
+        self.shopkeeper_client()
+        self.client.post(f"/api/v1/shops/me/orders/{order_id}/decision/", {"decision": "ACCEPT"}, format="json")
+        self.rice.refresh_from_db()
+        self.assertEqual(self.rice.stock_quantity, Decimal("20"))
+        started = self.client.post(f"/api/v1/shops/me/orders/{order_id}/start-processing/", {}, format="json")
+        self.assertEqual(started.status_code, 200, started.data)
+        self.assertEqual(started.data["status"], CustomerOrder.Status.PROCESSING)
+        self.rice.refresh_from_db()
+        self.assertEqual(self.rice.stock_quantity, Decimal("17"))
+        from shopping.models import StockReservation
+        self.assertEqual(StockReservation.objects.filter(order_id=order_id).count(), 1)
+        again = self.client.post(f"/api/v1/shops/me/orders/{order_id}/start-processing/", {}, format="json")
+        self.assertEqual(again.status_code, 409)
+        self.rice.refresh_from_db()
+        self.assertEqual(self.rice.stock_quantity, Decimal("17"))
+
+    def test_insufficient_stock_prevents_partial_reservation(self):
+        self.rice.stock_quantity = Decimal("1")
+        self.rice.save(update_fields=["stock_quantity"])
+        order_id = self.create_pending_order(quantity="2")
+        self.shopkeeper_client()
+        self.client.post(f"/api/v1/shops/me/orders/{order_id}/decision/", {"decision": "ACCEPT"}, format="json")
+        response = self.client.post(f"/api/v1/shops/me/orders/{order_id}/start-processing/", {}, format="json")
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data["code"], "INSUFFICIENT_STOCK")
+        self.rice.refresh_from_db()
+        self.assertEqual(self.rice.stock_quantity, Decimal("1"))
+        self.assertEqual(CustomerOrder.objects.get(pk=order_id).status, CustomerOrder.Status.ACCEPTED)

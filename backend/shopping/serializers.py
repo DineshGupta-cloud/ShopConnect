@@ -54,7 +54,7 @@ class ShoppingListItemQuantitySerializer(serializers.Serializer):
 class OrderItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderItem
-        fields = ["id", "product", "product_name", "sku", "unit", "quantity", "unit_price", "line_total"]
+        fields = ["id", "product", "product_name", "sku", "unit", "quantity", "unit_price", "line_total", "fulfilment_quantity", "fulfilment_product", "fulfilment_unit_price"]
 
 
 class CustomerOrderSerializer(serializers.ModelSerializer):

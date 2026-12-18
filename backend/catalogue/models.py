@@ -11,7 +11,7 @@ class Product(models.Model):
     category = models.CharField(max_length=100, blank=True, db_index=True)
     unit = models.CharField(max_length=32, default="piece")
     price = models.DecimalField(max_digits=10, decimal_places=2)
-    stock_quantity = models.PositiveIntegerField(default=0)
+    stock_quantity = models.DecimalField(max_digits=12, decimal_places=3, default=0)
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -31,8 +31,8 @@ class Product(models.Model):
 
 class StockAdjustment(models.Model):
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="stock_adjustments")
-    delta = models.IntegerField(help_text="Positive adds stock; negative removes stock.")
-    quantity_after = models.PositiveIntegerField()
+    delta = models.DecimalField(max_digits=12, decimal_places=3, help_text="Positive adds stock; negative removes stock.")
+    quantity_after = models.DecimalField(max_digits=12, decimal_places=3)
     reason = models.CharField(max_length=250)
     adjusted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="stock_adjustments")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
@@ -42,4 +42,4 @@ class StockAdjustment(models.Model):
         constraints = [models.CheckConstraint(condition=~Q(delta=0), name="stock_adjustment_delta_nonzero")]
 
     def __str__(self):
-        return f"{self.product.sku}: {self.delta:+d} -> {self.quantity_after}"
+        return f"{self.product.sku}: {self.delta:+} -> {self.quantity_after}"
