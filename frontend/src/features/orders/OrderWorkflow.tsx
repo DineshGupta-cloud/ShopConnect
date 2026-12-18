@@ -9,7 +9,9 @@ type Order = { id:number; order_number:string; status:string; subtotal:string; i
 type Props = { accessToken:string; role:Role };
 
 export default function OrderWorkflow({accessToken,role}:Props) {
-  const [orders,setOrders]=useState<Order[]>([]);\n  const componentId=useId();\n  const paymentKeyCounter=useRef(0);
+  const [orders,setOrders]=useState<Order[]>([]);
+  const componentId=useId();
+  const paymentKeyCounter=useRef(0);
   const [checked,setChecked]=useState<Record<number,number[]>>({});
   const [amount,setAmount]=useState<Record<number,string>>({});
   const [method,setMethod]=useState<Record<number,"CASH"|"UPI">>({});
@@ -26,7 +28,13 @@ export default function OrderWorkflow({accessToken,role}:Props) {
     } catch(e) { setError(errorMessage(e)); }
   },[accessToken,role]);
 
-  useEffect(()=>{void load();},[load]);
+  useEffect(()=>{
+    let active=true;
+    api.get(role==="CUSTOMER"?"/orders/":"/shops/me/orders/",{headers:authHeaders(accessToken)})
+      .then(response=>{if(active)setOrders(Array.isArray(response.data)?response.data:response.data.results||[]);})
+      .catch(e=>{if(active)setError(errorMessage(e));});
+    return ()=>{active=false;};
+  },[accessToken,role]);
 
   async function action(_orderId:number,path:string,payload:Record<string,unknown>={}) {
     setBusy(true);setError("");setNotice("");
