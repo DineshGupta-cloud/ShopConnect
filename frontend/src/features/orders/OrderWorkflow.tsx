@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CheckCircle2, ClipboardCheck, CreditCard, PackageCheck, RefreshCw, Truck } from "lucide-react";
 import { api, authHeaders, errorMessage } from "../../api/client";
 
@@ -9,7 +9,7 @@ type Order = { id:number; order_number:string; status:string; subtotal:string; i
 type Props = { accessToken:string; role:Role };
 
 export default function OrderWorkflow({accessToken,role}:Props) {
-  const [orders,setOrders]=useState<Order[]>([]);
+  const [orders,setOrders]=useState<Order[]>([]);\n  const componentId=useId();\n  const paymentKeyCounter=useRef(0);
   const [checked,setChecked]=useState<Record<number,number[]>>({});
   const [amount,setAmount]=useState<Record<number,string>>({});
   const [method,setMethod]=useState<Record<number,"CASH"|"UPI">>({});
@@ -17,11 +17,11 @@ export default function OrderWorkflow({accessToken,role}:Props) {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
-  const headers=authHeaders(accessToken);
+
 
   const load=useCallback(async()=>{
     try {
-      const response=await api.get(role==="CUSTOMER"?"/orders/":"/shops/me/orders/",{headers});
+      const response=await api.get(role==="CUSTOMER"?"/orders/":"/shops/me/orders/",{headers:authHeaders(accessToken)});
       setOrders(Array.isArray(response.data)?response.data:response.data.results||[]);
     } catch(e) { setError(errorMessage(e)); }
   },[accessToken,role]);
@@ -31,7 +31,7 @@ export default function OrderWorkflow({accessToken,role}:Props) {
   async function action(_orderId:number,path:string,payload:Record<string,unknown>={}) {
     setBusy(true);setError("");setNotice("");
     try {
-      await api.post(path,payload,{headers});
+      await api.post(path,payload,{headers:authHeaders(accessToken)});
       setNotice("Order updated successfully.");
       await load();
     } catch(e) {setError(errorMessage(e));}
@@ -42,7 +42,7 @@ export default function OrderWorkflow({accessToken,role}:Props) {
     const payMethod=method[order.id]||"UPI";
     await action(order.id,`/orders/${order.id}/payments/`,{
       amount:amount[order.id],method:payMethod,reference:reference[order.id]||"",
-      idempotency_key:`web-${order.id}-${Date.now()}-${Math.random().toString(36).slice(2,8)}`
+      idempotency_key:`web-${componentId}-${order.id}-${paymentKeyCounter.current}`
     });
     setAmount(current=>({...current,[order.id]:""}));
     setReference(current=>({...current,[order.id]:""}));
