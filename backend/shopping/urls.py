@@ -5,7 +5,9 @@ from .views import (
     ShopOrderDecisionView, CustomerOrderCancelView, CustomerOrderAmendmentCreateView,
     ShopOrderAmendmentDecisionView, ShopOrderShortageResolutionView, ShopOrderStartProcessingView,
     ShoppingListDetailView, ShoppingListItemCreateView, ShoppingListItemDetailView,
-    ShoppingListListCreateView, SubmitShoppingListView,\n    ShopOrderMarkPackedView, CustomerPaymentCreateView, ShopPaymentDecisionView,\n    ShopOrderHandoverView, CustomerParcelReceivedView, ShopOrderCompleteView,
+    ShoppingListListCreateView, SubmitShoppingListView,
+    ShopOrderMarkPackedView, CustomerPaymentCreateView, ShopPaymentDecisionView,
+    ShopOrderHandoverView, CustomerParcelReceivedView, ShopOrderCompleteView,
 )
 
 urlpatterns = [
