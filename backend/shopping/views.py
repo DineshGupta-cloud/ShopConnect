@@ -468,7 +468,7 @@ class CustomerPaymentCreateView(APIView):
         method = request.data.get("method")
         reference = str(request.data.get("reference", "")).strip()
         key = str(request.data.get("idempotency_key", "")).strip()
-        if amount <= 0 or amount != amount.quantize(Decimal("0.01")) or method not in PaymentRecord.Method.values or not key or len(key) > 80:
+        if not amount.is_finite() or amount <= 0 or amount != amount.quantize(Decimal("0.01")) or method not in PaymentRecord.Method.values or not key or len(key) > 80 or len(reference) > 120:
             return Response({"code": "INVALID_PAYMENT_DETAILS"}, status=400)
         if method == PaymentRecord.Method.UPI and not reference:
             return Response({"code": "UPI_REFERENCE_REQUIRED"}, status=400)
