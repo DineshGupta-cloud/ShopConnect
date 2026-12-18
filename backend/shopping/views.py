@@ -1,6 +1,6 @@
 from decimal import Decimal, InvalidOperation
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, transaction, models, models
+from django.db import IntegrityError, transaction, models
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -11,7 +11,7 @@ from django.utils import timezone
 from catalogue.models import Product
 from shops.models import CustomerMembership, Shop
 from shops.permissions import IsCustomer, IsShopkeeper
-from .models import CustomerOrder, ShoppingList, ShoppingListItem, OrderAmendment, OrderEvent, StockReservation, PaymentRecord, PaymentRecord
+from .models import CustomerOrder, ShoppingList, ShoppingListItem, OrderAmendment, OrderEvent, StockReservation, PaymentRecord
 from .serializers import (
     CustomerOrderSerializer, ShoppingListCreateSerializer, ShoppingListItemQuantitySerializer,
     ShoppingListItemSerializer, ShoppingListItemWriteSerializer, ShoppingListSerializer,
