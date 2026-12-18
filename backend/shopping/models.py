@@ -48,7 +48,9 @@ class CustomerOrder(models.Model):
         PROCESSING = "PROCESSING", "Processing"
         PACKED = "PACKED", "Packed"
         READY_FOR_HANDOVER = "READY_FOR_HANDOVER", "Ready for handover"
-        HANDED_OVER = "HANDED_OVER", "Handed over to customer"\n        PARCEL_RECEIVED = "PARCEL_RECEIVED", "Parcel received"
+        HANDED_OVER = "HANDED_OVER", "Handed over to customer"
+        PARCEL_RECEIVED = "PARCEL_RECEIVED", "Parcel received"
+        COMPLETED = "COMPLETED", "Completed"
         CANCELLED = "CANCELLED", "Cancelled"
 
     order_number = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
