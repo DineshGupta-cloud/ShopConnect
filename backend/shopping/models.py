@@ -80,7 +80,9 @@ class OrderItem(models.Model):
     line_total = models.DecimalField(max_digits=12, decimal_places=2)
     fulfilment_quantity = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
     fulfilment_product = models.ForeignKey("catalogue.Product", null=True, blank=True, on_delete=models.PROTECT, related_name="fulfilment_order_items")
-    fulfilment_unit_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)\n    packed_checked_at = models.DateTimeField(null=True, blank=True)\n    packed_checked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="packed_order_items")
+    fulfilment_unit_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    packed_checked_at = models.DateTimeField(null=True, blank=True)
+    packed_checked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="packed_order_items")
 
     class Meta:
         ordering = ["id"]
