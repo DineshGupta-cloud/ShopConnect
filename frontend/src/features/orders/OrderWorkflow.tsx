@@ -28,7 +28,7 @@ export default function OrderWorkflow({accessToken,role}:Props) {
 
   useEffect(()=>{void load();},[load]);
 
-  async function action(orderId:number,path:string,payload:Record<string,unknown>={}) {
+  async function action(_orderId:number,path:string,payload:Record<string,unknown>={}) {
     setBusy(true);setError("");setNotice("");
     try {
       await api.post(path,payload,{headers});
