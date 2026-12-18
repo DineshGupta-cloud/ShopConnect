@@ -4,7 +4,8 @@ import django.db.models.deletion
 
 class Migration(migrations.Migration):
     dependencies=[("shopping","0002_order_processing"),migrations.swappable_dependency(settings.AUTH_USER_MODEL)]
-    operations=[\n        migrations.AlterField(model_name="customerorder",name="status",field=models.CharField(choices=[("PENDING","Pending shop confirmation"),("ACCEPTED","Accepted"),("REJECTED","Rejected"),("PROCESSING","Processing"),("PACKED","Packed"),("READY_FOR_HANDOVER","Ready for handover"),("HANDED_OVER","Handed over to customer"),("PARCEL_RECEIVED","Parcel received"),("COMPLETED","Completed"),("CANCELLED","Cancelled")],db_index=True,default="PENDING",max_length=24)),
+    operations=[
+        migrations.AlterField(model_name="customerorder",name="status",field=models.CharField(choices=[("PENDING","Pending shop confirmation"),("ACCEPTED","Accepted"),("REJECTED","Rejected"),("PROCESSING","Processing"),("PACKED","Packed"),("READY_FOR_HANDOVER","Ready for handover"),("HANDED_OVER","Handed over to customer"),("PARCEL_RECEIVED","Parcel received"),("COMPLETED","Completed"),("CANCELLED","Cancelled")],db_index=True,default="PENDING",max_length=24)),
         migrations.AddField(model_name="orderitem",name="packed_checked_at",field=models.DateTimeField(blank=True,null=True)),
         migrations.AddField(model_name="orderitem",name="packed_checked_by",field=models.ForeignKey(blank=True,null=True,on_delete=django.db.models.deletion.PROTECT,related_name="packed_order_items",to=settings.AUTH_USER_MODEL)),
         migrations.CreateModel(name="PaymentRecord",fields=[
