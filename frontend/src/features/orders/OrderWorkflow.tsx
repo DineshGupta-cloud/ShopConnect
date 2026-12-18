@@ -58,7 +58,7 @@ export default function OrderWorkflow({accessToken,role}:Props) {
     {orders.length===0?<div className="empty-orders">No orders yet. Orders will appear here when a customer submits a shopping list.</div>:
       <div className="order-grid">{orders.map(order=>{
         const itemIds=order.items.map(item=>item.id);
-        const selected=checked[order.id]||itemIds;
+        const selected=checked[order.id]||[];
         const fullyPaid=Number(order.outstanding_amount)<=0;
         return <article className="order-card" key={order.id}>
           <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center"}}>
@@ -80,8 +80,11 @@ export default function OrderWorkflow({accessToken,role}:Props) {
             <button className="primary-button wide" type="button" disabled={busy||!amount[order.id]||Number(amount[order.id])<=0||((method[order.id]||"UPI")==="UPI"&&!reference[order.id]?.trim())} onClick={()=>void submitPayment(order)}><CreditCard size={15}/> Submit payment record</button>
           </div>}
           <div className="order-actions">
+            {role==="SHOPKEEPER"&&order.status==="PENDING"&&<><button className="primary-button" disabled={busy} onClick={()=>void action(order.id,`/shops/me/orders/${order.id}/decision/`,{decision:"ACCEPT"})}>Accept order</button><button className="secondary-button" disabled={busy} onClick={()=>void action(order.id,`/shops/me/orders/${order.id}/decision/`,{decision:"REJECT"})}>Reject</button></>}
+            {role==="SHOPKEEPER"&&order.status==="ACCEPTED"&&<button className="primary-button" disabled={busy} onClick={()=>void action(order.id,`/shops/me/orders/${order.id}/start-processing/`)}>Start processing</button>}
+            {role==="CUSTOMER"&&order.status==="PENDING"&&<button className="secondary-button" disabled={busy} onClick={()=>void action(order.id,`/orders/${order.id}/cancel/`)}>Cancel order</button>}
             {role==="SHOPKEEPER"&&order.status==="PROCESSING"&&<button className="primary-button" disabled={busy||selected.length!==itemIds.length||itemIds.length===0} onClick={()=>void action(order.id,`/shops/me/orders/${order.id}/mark-packed/`,{checked_item_ids:selected})}><PackageCheck size={15}/> Mark packed</button>}
-            {role==="SHOPKEEPER"&&order.status==="PACKED"&&order.payments.filter(p=>p.status==="PENDING").map(p=><button className="secondary-button" key={p.id} disabled={busy} onClick={()=>void action(order.id,`/shops/me/orders/${order.id}/payments/${p.id}/decision/`,{decision:"VERIFY"})}><CheckCircle2 size={15}/> Verify ₹{p.amount}</button>)}
+            {role==="SHOPKEEPER"&&order.status==="PACKED"&&order.payments.filter(p=>p.status==="PENDING").map(p=><span key={p.id} className="payment-decision"><button className="secondary-button" disabled={busy} onClick={()=>void action(order.id,`/shops/me/orders/${order.id}/payments/${p.id}/decision/`,{decision:"VERIFY"})}><CheckCircle2 size={15}/> Verify ₹{p.amount}</button><button className="secondary-button" disabled={busy} onClick={()=>void action(order.id,`/shops/me/orders/${order.id}/payments/${p.id}/decision/`,{decision:"REJECT",note:"Payment not confirmed"})}>Reject</button></span>)}
             {role==="SHOPKEEPER"&&order.status==="PACKED"&&<button className="primary-button" disabled={busy||!fullyPaid} onClick={()=>void action(order.id,`/shops/me/orders/${order.id}/handover/`)}><Truck size={15}/> Handover</button>}
             {role==="CUSTOMER"&&order.status==="HANDED_OVER"&&<button className="primary-button" disabled={busy} onClick={()=>void action(order.id,`/orders/${order.id}/parcel-received/`)}><ClipboardCheck size={15}/> Parcel received</button>}
             {role==="SHOPKEEPER"&&order.status==="PARCEL_RECEIVED"&&<button className="primary-button" disabled={busy||!fullyPaid} onClick={()=>void action(order.id,`/shops/me/orders/${order.id}/complete/`)}><CheckCircle2 size={15}/> Complete order</button>}
