@@ -257,14 +257,30 @@ export default function AuthPage() {
             <h2>Welcome to ShopConnect</h2>
             <p className="muted">Continue with your email address.</p>
             <div className="mode-switch">
-              <button className={mode === "customer" ? "selected" : ""} onClick={() => setMode("customer")} type="button">Sign in</button>
-              <button className={mode === "shopkeeper" ? "selected" : ""} onClick={() => setMode("shopkeeper")} type="button">Register your shop</button>
+              <button className={mode === "customer" ? "selected" : ""} onClick={() => { setMode("customer"); setLoginMethod("otp"); }} type="button">Sign in</button>
+              <button className={mode === "shopkeeper" ? "selected" : ""} onClick={() => { setMode("shopkeeper"); setLoginMethod("otp"); }} type="button">Register your shop</button>
             </div>
+            {mode === "customer" && (
+              <div className="mode-switch">
+                <button className={loginMethod === "otp" ? "selected" : ""} onClick={() => setLoginMethod("otp")} type="button">Email OTP</button>
+                <button className={loginMethod === "password" ? "selected" : ""} onClick={() => setLoginMethod("password")} type="button">Password</button>
+              </div>
+            )}
             <label className="field-label" htmlFor="email">Email address</label>
             <input id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
-            <button className="primary-button full-width" disabled={busy || !email.trim()} onClick={requestCode} type="button">
-              {busy ? "Sending..." : "Send verification code"} <ArrowRight size={17} />
-            </button>
+            {mode === "customer" && loginMethod === "password" ? (
+              <>
+                <label className="field-label" htmlFor="login-password">Password</label>
+                <input id="login-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" />
+                <button className="primary-button full-width" disabled={busy || !email.trim() || !password} onClick={passwordLogin} type="button">
+                  {busy ? "Signing in..." : "Sign in with password"} <ArrowRight size={17} />
+                </button>
+              </>
+            ) : (
+              <button className="primary-button full-width" disabled={busy || !email.trim()} onClick={requestCode} type="button">
+                {busy ? "Sending..." : "Send verification code"} <ArrowRight size={17} />
+              </button>
+            )}
             <p className="fine-print">
               Customers must be invited by their shopkeeper. Existing shopkeepers and platform admins also sign in here. New shop registrations require admin approval.
             </p>
