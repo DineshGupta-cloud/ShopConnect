@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, authHeaders, errorMessage } from "../../api/client";
 
 type Role = "CUSTOMER" | "SHOPKEEPER";
@@ -51,7 +51,7 @@ export default function ProductShopping({ accessToken, role }: Props) {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function createProduct(event: React.FormEvent<HTMLFormElement>) {
+  async function createProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError(""); setNotice("");
     try {
