@@ -10,7 +10,7 @@ This guide is for testing ShopConnect on a Windows PC before any cloud deploymen
 4. Run `docker compose up --build` from the repository root.
 5. Open `http://localhost:5173`. The API health endpoint is `http://localhost:8000/api/v1/health/`.
 6. OTP codes are printed by Django's console email backend. Use `docker compose logs -f backend` to read them.
-7. Create an admin using `docker compose exec backend python manage.py createsuperuser`.
+7. Create an admin using `docker compose exec backend python manage.py createsuperuser`. Use your email as the username and choose a strong password. This account can sign in to the ShopConnect UI as ADMIN.
 
 ## Useful commands
 
