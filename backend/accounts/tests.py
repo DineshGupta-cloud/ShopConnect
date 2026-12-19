@@ -172,14 +172,18 @@ class PasswordAuthenticationTests(TestCase):
         self.assertIn("access", response.data)
 
     def test_authenticated_user_can_set_password_after_otp_login(self):
-        self.client.force_authenticate(self.user)
+        user_without_password = get_user_model().objects.create_user(
+            username="new-shop@example.com", email="new-shop@example.com"
+        )
+        AccountProfile.objects.create(user=user_without_password, role=AccountProfile.Role.SHOPKEEPER)
+        self.client.force_authenticate(user_without_password)
         response = self.client.post("/api/v1/auth/password/set/", {
             "current_password": "",
             "new_password": "NewStrongPass123!",
         }, format="json")
         self.assertEqual(response.status_code, 200, response.data)
-        self.user.refresh_from_db()
-        self.assertTrue(self.user.check_password("NewStrongPass123!"))
+        user_without_password.refresh_from_db()
+        self.assertTrue(user_without_password.check_password("NewStrongPass123!"))
 
     def test_password_change_requires_current_password(self):
         self.client.force_authenticate(self.user)
