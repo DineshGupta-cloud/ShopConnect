@@ -26,6 +26,11 @@ type Shop = {
 
 export default function AuthPage() {
   const [mode, setMode] = useState<Mode>("customer");
+  const [loginMethod, setLoginMethod] = useState<"otp" | "password">("otp");
+  const [password, setPassword] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordNotice, setPasswordNotice] = useState("");
   const [stage, setStage] = useState<Stage>("email");
   const [email, setEmail] = useState("");
   const [challengeId, setChallengeId] = useState("");
@@ -45,6 +50,43 @@ export default function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  async function passwordLogin() {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await api.post("/auth/password/login/", { email, password });
+      setAccessToken(response.data.access);
+      setPassword("");
+      await loadDashboard(response.data.access);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function savePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!accessToken) return;
+    setBusy(true);
+    setError("");
+    setPasswordNotice("");
+    try {
+      await api.post("/auth/password/set/", {
+        current_password: currentPassword,
+        new_password: newPassword,
+      }, { headers: authHeaders(accessToken) });
+      setCurrentPassword("");
+      setNewPassword("");
+      setPasswordNotice("Password saved. You can use email and password next time.");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function requestCode() {
     setBusy(true);
@@ -305,6 +347,21 @@ export default function AuthPage() {
               ) : <p className="muted">Shop details are not available.</p>}
             </section>
           )}
+
+          <section className="dashboard-card">
+            <h2><ShieldCheck size={20} /> Account password</h2>
+            <p className="muted">Set a password to sign in without requesting an email code. If you already have a password, enter it first to change it.</p>
+            <form onSubmit={savePassword} className="stack-form">
+              <label className="field-label">Current password (leave blank if you have never set one)
+                <input type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
+              </label>
+              <label className="field-label">New password
+                <input type="password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+              </label>
+              <button className="primary-button" disabled={busy || newPassword.length < 8} type="submit">{busy ? "Saving..." : "Set password"}</button>
+            </form>
+            {passwordNotice && <p className="feedback success" role="status">{passwordNotice}</p>}
+          </section>
 
           {(profile.role === "CUSTOMER" || profile.role === "SHOPKEEPER") && <OrderWorkflow accessToken={accessToken} role={profile.role} />}
 
