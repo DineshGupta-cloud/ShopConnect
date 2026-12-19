@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2, LogOut, Mail, ShieldCheck, Store, Users } from "lucide-react";
 import { api, authHeaders, errorMessage } from "../../api/client";
 import OrderWorkflow from "../orders/OrderWorkflow";
+import ProductShopping from "../catalogue/ProductShopping";
 
 type Mode = "customer" | "shopkeeper";
 type Stage = "email" | "otp" | "registration" | "dashboard";
@@ -379,6 +380,8 @@ export default function AuthPage() {
             {passwordNotice && <p className="feedback success" role="status">{passwordNotice}</p>}
           </section>
 
+          {profile.role === "CUSTOMER" && <ProductShopping accessToken={accessToken} role="CUSTOMER" />}
+          {profile.role === "SHOPKEEPER" && shop?.status === "APPROVED" && <ProductShopping accessToken={accessToken} role="SHOPKEEPER" />}
           {(profile.role === "CUSTOMER" || profile.role === "SHOPKEEPER") && <OrderWorkflow accessToken={accessToken} role={profile.role} />}
 
           {profile.role === "ADMIN" && (
