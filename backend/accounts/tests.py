@@ -150,3 +150,42 @@ class ShopApprovalAndPermissionsTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.shop.refresh_from_db()
         self.assertEqual(self.shop.status, Shop.Status.PENDING)
+
+
+class PasswordAuthenticationTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = get_user_model().objects.create_user(
+            username="password-shop@example.com",
+            email="password-shop@example.com",
+            password="InitialPass123!",
+        )
+        AccountProfile.objects.create(user=self.user, role=AccountProfile.Role.SHOPKEEPER)
+
+    def test_user_can_sign_in_with_email_and_password(self):
+        response = self.client.post("/api/v1/auth/password/login/", {
+            "email": "PASSWORD-SHOP@example.com",
+            "password": "InitialPass123!",
+        }, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["user"]["role"], "SHOPKEEPER")
+        self.assertIn("access", response.data)
+
+    def test_authenticated_user_can_set_password_after_otp_login(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.post("/api/v1/auth/password/set/", {
+            "current_password": "",
+            "new_password": "NewStrongPass123!",
+        }, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("NewStrongPass123!"))
+
+    def test_password_change_requires_current_password(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.post("/api/v1/auth/password/set/", {
+            "current_password": "wrong-password",
+            "new_password": "NewStrongPass123!",
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["code"], "CURRENT_PASSWORD_INVALID")
